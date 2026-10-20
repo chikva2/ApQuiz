@@ -1,6 +1,6 @@
 <!doctype html>
 <html lang="he" dir="rtl">
-<!-- V50: salary-based Pepper plan replaces old fixed 1500/2100 rule.
+<!-- V55: salary-based Pepper plan replaces old fixed 1500/2100 rule.
 Monthly salary examples are 5000-8000; signed opening bank balances vary.
 All 480 permanent family IDs, levels and saved Q data remain unchanged.
 V49: 480 permanent families preserved; six new shopping story variants.
@@ -3956,6 +3956,7 @@ function normalizePendingQuestions(){
   S.used=S.used.filter(id=>id!==S.q.tpl);selectQuestion();
  }
  if(S.repair&&!S.repair.answered&&BANK.find(t=>t.id===S.repair.tpl)?.retired)S.repair=makeRepair(S.q);
+ refreshSalesPending55();
  refreshCalmPending52();
 }
 
@@ -3963,7 +3964,7 @@ const PASS_SCORES48=Object.freeze([70,80,90,95]);
 const SIZES=[10,20,25,30,40,50];
 const LEGACY_KEYS=[23,22,21,20,19,18,17,16,15,14,13,12].map(v=>'math-life-rebuilt-v'+v);
 const ACTIVE=BANK.filter(t=>!t.retired);
-const fresh=()=>({v:VERSION,catalogRelease49:49,completionRule48:95,completed4v47:Array(7).fill(false),catalogRelease47:47,earnedAccess47:Array(7).fill(0),completed4v48:Array(7).fill(false),catalogRelease46:46,earnedAccess46:Array(7).fill(0),earnedCompletion46:Array(7).fill(false),curriculum40:1,coverageGate41:1,completed3v44:Array(7).fill(false),selectedLevels40:Array(7).fill(0),unlocked40:Array(7).fill(0),total:0,correct:0,best:0,byCell:{},byFamily:{},days:{},seen:[],recent:[],session:null,settings:{length:10},repairs:{n:0,c:0}});
+const fresh=()=>({v:VERSION,catalogRelease53:53,catalogRelease49:49,completionRule48:95,completed4v47:Array(7).fill(false),catalogRelease47:47,earnedAccess47:Array(7).fill(0),completed4v48:Array(7).fill(false),catalogRelease46:46,earnedAccess46:Array(7).fill(0),earnedCompletion46:Array(7).fill(false),curriculum40:1,coverageGate41:1,completed3v44:Array(7).fill(false),selectedLevels40:Array(7).fill(0),unlocked40:Array(7).fill(0),total:0,correct:0,best:0,byCell:{},byFamily:{},days:{},seen:[],recent:[],session:null,settings:{length:10},repairs:{n:0,c:0}});
 let state=fresh(),S=null,seen=new Set(),storageOK=true;
 function validState(p){
  if(!p||![12,13,14,15,16,17,18,19,20,21,22,23,VERSION].includes(p.v)||!Number.isSafeInteger(p.total)||p.total<0||!p.byCell||typeof p.byCell!=='object'||!Array.isArray(p.seen))throw Error('הגיבוי צריך להיות מגרסה 12–24');
@@ -4001,6 +4002,7 @@ function validState(p){
  if(Number.isInteger(p.lastReview?.size)&&p.lastReview.size>=1&&p.lastReview.size<=50)s.lastReview={size:p.lastReview.size,history:cleanHistory(p.lastReview.history,p.lastReview.size)};
  if(s.session){for(const q of [s.session.q,s.session.repair]){if(q&&!q.answered&&(q.contentVersion!==40))q.refreshPlain=true;cleanQuestion(q);}for(const e of s.session.history)cleanQuestion(e.q);}
  for(const e of s.lastReview?.history||[])cleanQuestion(e.q);
+ restoreBoundary55(s,p);
  return finalizeState40(s,p);
 }
 function load(){try{let raw=localStorage.getItem(KEY);if(!raw)for(const key of LEGACY_KEYS){raw=localStorage.getItem(key);if(raw)break;}if(raw)state=validState(JSON.parse(raw));}catch(e){storageOK=false;}seen=new Set(state.seen);S=state.session;refreshUnlocks40();normalizePendingQuestions();}
@@ -4117,7 +4119,7 @@ function selectQuestion(){
  const order=Math.min(...all.map(t=>t.order40??t.rank));all=all.filter(t=>(t.order40??t.rank)===order);
  let pool=usefulFirst33(balancedFamilies(all,cat));
  const pick=xs=>P(P(patternBuckets31(xs)));let fallback;
- const accept=(q,t,sig)=>{Object.assign(q,{tpl:t.id,cat:t.cat,level,courseLevel40:level,teachingBand33:level,title:plainText(cleanQuestionText(t.title)),answered:false,chosen:null,selectionKind:priority.kind,selectionMode:'normal',practicePattern:t.practicePattern});S.priority41=1;S.level=level;S.used.push(t.id);seen.add(sig);state.recent.push(t.id);state.recent=state.recent.slice(-120);S.q=q;S.repair=null;S.repairUsed=false;save();return q;};
+ const accept=(q,t,sig)=>{Object.assign(q,{tpl:t.id,cat:t.cat,level,courseLevel40:level,teachingBand33:level,title:q.boundary55?.title||plainText(cleanQuestionText(t.title)),answered:false,chosen:null,selectionKind:priority.kind,selectionMode:'normal',practicePattern:t.practicePattern});S.priority41=1;S.level=level;S.used.push(t.id);seen.add(sig);state.recent.push(t.id);state.recent=state.recent.slice(-120);S.q=q;S.repair=null;S.repairUsed=false;save();return q;};
  while(pool.length){const t=pick(pool);for(let i=0;i<45;i++){const q=t.gen(level),sig=t.id+'|'+q.text+'|'+q.correctText;
   if(q.options.length!==4||new Set(q.options.map(o=>o.text)).size!==4)continue;
   if(!seen.has(sig))return accept(q,t,sig);fallback??={q,t,sig};
@@ -4142,7 +4144,7 @@ function record(index){
  const beforeUnlock42=[...(state.unlocked40||Array(7).fill(0))],beforeComplete44=[...(state.completed4v48||Array(7).fill(false))];
  const q=S.q,ok=q.options[index].correct;q.answered=true;q.chosen=index;S.answered++;S.ok+=ok?1:0;
  S.streak=ok?S.streak+1:0;S.best=Math.max(S.best,S.streak);state.best=Math.max(state.best,S.best);state.total++;state.correct+=ok?1:0;
- updateFamilyProgress(q.tpl,ok);
+ updateFamilyProgress(q.tpl,ok);recordBoundary55(q,ok);
  const c=cell(q.tpl,q.level);c.n++;c.c+=ok?1:0;c.recent.push(ok);c.recent=c.recent.slice(-5);state.byCell[q.tpl+'@'+q.level]=c;
  const day=dayKey();state.days[day]=(state.days[day]||0)+1;
  S.level=q.level;S.up=0; // v33 promotion is governed by difficultyPool33, not a random walk.
@@ -4152,7 +4154,7 @@ function currentQuestion(){return reviewEntry()?.q||S?.repair||S?.q;}
 function makeRepair(original){
  const t=ACTIVE.find(t=>t.id===original.tpl);if(!t)return null;
  const level=t.rank,nums=s=>(s.match(/\d+/g)||[]).join('|');
- for(let i=0;i<80;i++){const q=t.gen(level),sig=t.id+'|'+q.text+'|'+q.correctText;
+ for(let i=0;i<80;i++){const q=original.boundary55?generateBoundary55(original.boundary55.key,level):original.debt54?DEBT_VARIANTS54.find(v=>v.variantId===original.debt54.variantId).generate():t.gen(level),sig=t.id+'|'+q.text+'|'+q.correctText;
   if(q.text===original.text||nums(q.text)===nums(original.text)||seen.has(sig))continue;
   Object.assign(q,{tpl:t.id,cat:t.cat,level,courseLevel40:level,title:t.title,answered:false,chosen:null});seen.add(sig);return q;
  }return null;
@@ -4168,7 +4170,7 @@ function recordRepair(index){
  const q=S?.repair;if(!q||q.answered||!Number.isInteger(index)||index<0||index>3)return false;
  const beforeUnlock42=[...(state.unlocked40||Array(7).fill(0))],beforeComplete44=[...(state.completed4v48||Array(7).fill(false))];
  const ok=q.options[index].correct;q.answered=true;q.chosen=index;
- updateFamilyProgress(q.tpl,ok);
+ updateFamilyProgress(q.tpl,ok);recordBoundary55(q,ok);
  const c=cell(q.tpl,q.level);c.n++;c.c+=Number(ok);c.recent.push(ok);c.recent=c.recent.slice(-5);state.byCell[q.tpl+'@'+q.level]=c;
  state.total++;state.correct+=Number(ok);state.repairs.n++;state.repairs.c+=Number(ok);S.repairCount++;
  const day=dayKey();state.days[day]=(state.days[day]||0)+1;
@@ -4296,7 +4298,7 @@ function calculatorKeyboard(event){
 
 // Explain the existing answer without changing it, and keep every operation on its own line.
 function explanationSteps(q){
- if(q.investment51)return String(q.calc||'').split(/\n+/).map(s=>s.trim()).filter(Boolean);
+ if(q.investment51||q.urgency53||q.debt54||q.boundary55)return String(q.calc||'').split(/\n+/).map(s=>s.trim()).filter(Boolean);
  let text=String(q.calc||'');
  text=text.replace(/10% הם ([\d,]+(?:\.\d+)?) ₪/g,(whole,n)=>`10% הם עשירית: מחלקים את הסכום ב־10.\n${Number(n.replace(/,/g,''))*10} ÷ 10 = ${n} ₪`);
  text=text.replace(/,\s+(?=\d+(?:\.\d+)? מעגלים)/g,'\n');
@@ -4454,7 +4456,7 @@ const HELP=[
  {title:'הקו והלבבות',body:'הקו מתמלא כשניסית סוג שאלה חדש, גם אם טעית. יש 300 סוגים פעילים, 50 בכל נושא. הלבבות מראים הצלחה באותו סוג: תשובה נכונה מוסיפה לב, וטעות מורידה לב, עד חמישה. הם אינם משנים את הציון.'}
 ];
 
-function renderHelp(){$('bankSize48').textContent=ACTIVE.length+' משפחות · עד 20 דרכי פתרון בנושא וברמה · גרסה 52';const catalog=helpPage===HELP.length-1;$('exportBtn').textContent=catalog?'מיפוי שאלות ↓':'שמירת גיבוי ↓';$('exportBtn').onclick=catalog?exportQuestionInventory46:exportProgress;const p=HELP[helpPage];setRich('helpTitle',p.title);setRich('helpBody',p.body);$('helpPage').textContent=`${helpPage+1} / ${HELP.length}`;$('helpPrev').disabled=helpPage===0;$('helpNext').textContent=helpPage===HELP.length-1?'בחזרה למשחק':'המשך ←';show('help');}
+function renderHelp(){$('bankSize48').textContent=ACTIVE.length+' משפחות · עד 20 דרכי פתרון בנושא וברמה · גרסה 55';const catalog=helpPage===HELP.length-1;$('exportBtn').textContent=catalog?'מיפוי שאלות ↓':'שמירת גיבוי ↓';$('exportBtn').onclick=catalog?exportQuestionInventory46:exportProgress;const p=HELP[helpPage];setRich('helpTitle',p.title);setRich('helpBody',p.body);$('helpPage').textContent=`${helpPage+1} / ${HELP.length}`;$('helpPrev').disabled=helpPage===0;$('helpNext').textContent=helpPage===HELP.length-1?'בחזרה למשחק':'המשך ←';show('help');}
 function init(){
  load();renderHome();$('lengthPicker').onchange=e=>{const v=+e.target.value;if(SIZES.includes(v)){state.settings.length=v;save();}};
  
@@ -4501,7 +4503,7 @@ function chooseLevel40(topic,level){
  state.selectedLevels40[scope40(topic)]=level;save();renderHome();return true;
 }
 function finalizeState40(s,p){
- s.curriculum40=1;s.coverageGate41=1;s.catalogRelease47=47;s.catalogRelease49=49;
+ s.curriculum40=1;s.coverageGate41=1;s.catalogRelease47=47;s.catalogRelease49=49;s.catalogRelease53=53;
  const four=p.catalogRelease47===47,maxLevel=four?3:2;
  const levels=a=>Array.from({length:7},(_,i)=>Number.isInteger(a?.[i])&&a[i]>=0&&a[i]<=maxLevel?a[i]:0);
  s.selectedLevels40=levels(p.selectedLevels40);s.unlocked40=levels(p.unlocked40);
@@ -4540,6 +4542,7 @@ function finalizeState40(s,p){
    s.selectedLevels40[i]=Math.min(s.selectedLevels40[i],earned);
   }
  }
+ preserveEarnedAccess53(s,p);
  if(s.lastReview&&p.lastReview){s.lastReview.topic=Number.isInteger(p.lastReview.topic)&&p.lastReview.topic>=0&&p.lastReview.topic<6?p.lastReview.topic:null;s.lastReview.courseLevel40=Number.isInteger(p.lastReview.courseLevel40)?p.lastReview.courseLevel40:null;}
  const oldReview=p.legacyReview47;
  if(oldReview&&Number.isInteger(oldReview.size)&&oldReview.size>=1&&oldReview.size<=50){
@@ -4592,6 +4595,7 @@ HELP.splice(0,HELP.length,
 );
 function completeLevel41(topic,level){const list=levelFamilies40(topic,level);return list.length>0&&covered(list)===list.length;}
 function priorityPool41(list){
+ const newStories=boundaryPriority55(list);if(newStories.length)return {kind:"new-story",list:newStories};
  const unseen=list.filter(t=>familyAttemptCount(state,t.id)===0);
  if(unseen.length)return {kind:'unseen',list:unseen};
  const q=t=>initialFamilyQ(state,t.id)??0,lowest=Math.min(...list.map(q));
@@ -7751,6 +7755,290 @@ const CALM_REVIEW52={version:52,totalReviewed:ACTIVE.length,addedFamilies:0,remo
  scope:'Wording and contextual reminders only; preserve calculations, random parameters, answer indices and progress.',
  noSubliminalClaim:true,sleepSource:'https://www.nhlbi.nih.gov/health/sleep-deprivation/health-effects'};
 
+// V53: six practical urgent/important scenarios. Existing originals are retained.
+// The scenario and post-answer explanation teach priorities; all four options
+// remain numerical, so the learner still has to calculate, not spot a slogan.
+const URGENCY_RULES53=Object.freeze({
+ shoppingBalances:[100,120,150],medicineCosts:[30,40,50],
+ ovenMinutes:[10,20],cupboardExtraMinutes:[10,20,30],
+ cancellationHours:[16,17,18],currentMinutes:[0,10,20],cancellationGaps:[10,20,30],
+ accountBalances:[1000,1200,1500],essentialBills:[400,500,600],
+ departureWindows:[30,40,50],preparationMinutes:[10,20],
+ appointmentHours:[9,10,11,15,16,17],postponementMinutes:[10,20,30]
+});
+function priorityQuestion53(text,answer,calc,details,opt={}){
+ return cleanQuestion(numeric(text,answer,calc,{step:10,...opt,meta:{contentVersion:40,plainLanguage:17,urgency53:{...details,expected:answer}}}));
+}
+function urgentPurchase53(balance,cost){
+ return priorityQuestion53(`בכרטיס ${balance} ₪. צריך לקנות היום תרופה שנרשמה לך ב־${cost} ₪. בחנות מציעים גם מוצר שלא תכננת: ״רק עכשיו במבצע״. אחרי קניית התרופה בלבד, כמה נשאר בכרטיס?`,balance-cost,
+ `יש בכרטיס: ${balance} ₪.\nהתרופה עולה: ${cost} ₪.\n${balance} − ${cost} = ${balance-cost} ₪ שנשארו.`,
+ {kind:'essential-before-promotion',balance,cost},
+ {nudge:'התרופה להיום דחופה וחשובה. השלט לא יוצר צורך. קניות לשבוע חשובות גם הן; מכינה להן רשימה ולא קונה בלחץ.'});
+}
+function ovenPriority53(timer,sorting){
+ return priorityQuestion53(`לפי המתכון, צריך להוציא את הלזניה בעוד ${timer} דקות. סידור הארון ייקח ${sorting} דקות. אם תתחילי לסדר ותחכי עד הסיום, בכמה דקות תאחרי לטיימר?`,sorting-timer,
+ `סידור הארון: ${sorting} דקות.\nהזמן עד הטיימר: ${timer} דקות.\n${sorting} − ${timer} = ${sorting-timer} דקות איחור.`,
+ {kind:'oven-before-cupboard',timer,sorting},
+ {fmt:mins,unit:'דקות',nudge:'לטיימר צריך להגיב בזמן. סידור הארון חשוב, אבל יכול לחכות; קובעת לו זמן אחר ולא מחכה לסיומו כדי לבדוק את התנור.'});
+}
+function cancellationPriority53(now,deadline){
+ return priorityQuestion53(`כבר ברור שלא תגיעי למסעדה. בהזמנה כתוב שאפשר לבטל בלי חיוב עד ${time(deadline)}. עכשיו ${time(now)}. כמה דקות נשארו לבטל בלי חיוב, לפני שבוחרים תוכנית אחרת לערב?`,deadline-now,
+ `השעה עכשיו: ${time(now)}.\nהמועד האחרון לביטול: ${time(deadline)}.\n${deadline%60} − ${now%60} = ${deadline-now} דקות.`,
+ {kind:'cancel-before-new-plan',now,deadline},
+ {fmt:mins,unit:'דקות',nudge:'הביטול דחוף בגלל המועד והחיוב. ערב נעים חשוב, אבל את התוכנית החלופית אפשר לבחור אחרי הביטול, בלי לחץ.'});
+}
+function billPriority53(balance,bill){
+ return priorityQuestion53(`בחשבון פנויים ${n37(balance)} ₪. היום המועד האחרון לתשלום חשבון חיוני של ${bill} ₪. כמה יישאר אחרי התשלום לתכנון ההוצאות הבאות והחיסכון?`,balance-bill,
+ `פנויים בחשבון: ${n37(balance)} ₪.\nהתשלום להיום: ${bill} ₪.\n${n37(balance)} − ${bill} = ${n37(balance-bill)} ₪ שנשארו.`,
+ {kind:'bill-now-savings-planned',balance,bill},
+ {fmt:n=>n37(n)+' ₪',step:100,nudge:'התשלום להיום דחוף. חיסכון חשוב גם בלי מועד היום; קובעת לו זמן וסכום שמתאימים להוצאות ולספייר, ולא דוחה אותו בלי סוף.'});
+}
+function departurePriority53(windowMinutes,prep){
+ return priorityQuestion53(`היציאה המתוכננת מהעבודה בבת ים לסבתא ליד הפלמנקו בהרצליה בעוד ${windowMinutes} דקות. בדיקת המסלול והכנת התיק ייקחו ${prep} דקות. כמה דקות ספייר יישארו לפני היציאה אם תתארגני עכשיו?`,windowMinutes-prep,
+ `עד היציאה: ${windowMinutes} דקות.\nהכנה לדרך: ${prep} דקות.\n${windowMinutes} − ${prep} = ${windowMinutes-prep} דקות ספייר.`,
+ {kind:'departure-before-messages',windowMinutes,prep},
+ {fmt:mins,unit:'דקות',nudge:'ההכנות ליציאה דחופות; הודעות לא דחופות מחכות. המנוחה חשובה ומתוכננת אצל סבתא אחרי הדרך הארוכה. שומרת את הספייר לעיכוב.'});
+}
+function parentPriority53(start,delay){
+ const proposed=start+delay;
+ return priorityQuestion53(`מפגש ספורט טיפולי נקבע ל־${time(start)}. נדרש להציע דחייה של ${delay} דקות, וההורה עומד לצאת לדרך. איזו שעה חדשה להציע לו בתיאום עכשיו?`,proposed,
+ `השעה שנקבעה: ${time(start)}.\nמוסיפים ${delay} דקות.\n${time(start)} ועוד ${delay} דקות = ${time(proposed)}.`,
+ {kind:'parent-update-before-handouts',start,delay},
+ {fmt:time,kind:'time',step:10,nudge:'התיאום דחוף לפני שההורה יוצא. הכנת דפי ההדרכה חשובה, אבל יכולה לחכות. מאשרת את השעה החדשה רק אחרי שההורה מסכים.'});
+}
+const URGENCY_FAMILIES53=[
+ {id:'0-v53-essential-before-promotion',cat:0,title:'צורך להיום מול מבצע מלחיץ',types:['money-difference'],moved:'0-m30-pricetimes',
+  learning:'צורך חיוני להיום מול תחושת דחיפות שמייצר מבצע; את הקנייה השבועית מתכננים.',
+  randomness:'יתרת כרטיס: 100 / 120 / 150 ₪. מחיר תרופה לדוגמה: 30 / 40 / 50 ₪. כל הבחירות עצמאיות ושוות. מוצר המבצע אינו נקנה ולכן אין לו מחיר בחישוב.',
+  generator(){return urgentPurchase53(P(URGENCY_RULES53.shoppingBalances),P(URGENCY_RULES53.medicineCosts));}},
+ {id:'1-v53-oven-before-cupboard',cat:1,title:'טיימר בזמן, סידור אחר כך',types:['duration-difference'],moved:'1-v30-netweight',
+  learning:'משימה חשובה בלי מועד קרוב יכולה לחכות למשימה עם זמן מוגדר; מחשבים את האיחור הצפוי.',
+  randomness:'הטיימר בעוד 10 / 20 דקות. הסידור ארוך מזמן הטיימר ב־10 / 20 / 30 דקות. מגרילים את זמן הטיימר ואת ההפרש באופן עצמאי ושווה; משך הסידור הוא סכומם.',
+  generator(){const timer=P(URGENCY_RULES53.ovenMinutes);return ovenPriority53(timer,timer+P(URGENCY_RULES53.cupboardExtraMinutes));}},
+ {id:'2-v53-cancel-before-new-plan',cat:2,title:'מבטלת בזמן, בוחרת בילוי בנחת',types:['clock-gap'],moved:'2-v30-shakesize',
+  learning:'מונעים חיוב לפני שבוחרים בילוי חלופי; דחיפות נובעת מהמועד ולא מחשיבות ההנאה בלבד.',
+  randomness:'השעה הנוכחית: שעות 16 / 17 / 18 ודקות 00 / 10 / 20. המועד האחרון הוא בעוד 10 / 20 / 30 דקות באותה שעה. הבחירות עצמאיות ושוות; אין שימוש במחירון או מדיניות אמיתיים.',
+  generator(){const now=P(URGENCY_RULES53.cancellationHours)*60+P(URGENCY_RULES53.currentMinutes);return cancellationPriority53(now,now+P(URGENCY_RULES53.cancellationGaps));}},
+ {id:'3-v53-bill-now-savings-planned',cat:3,title:'תשלום דחוף וחיסכון חשוב',types:['money-difference'],moved:'3-m30-inout',
+  learning:'משלמים חיוב שמועדו הגיע, ומשאירים תכנון מפורש גם לחיסכון החשוב שאינו דחוף היום.',
+  randomness:'יתרה פנויה בבנק: 1,000 / 1,200 / 1,500 ₪. חשבון לתשלום היום: 400 / 500 / 600 ₪. בחירות עצמאיות ושוות. זו יתרה פנויה ולא משכורת.',
+  generator(){return billPriority53(P(URGENCY_RULES53.accountBalances),P(URGENCY_RULES53.essentialBills));}},
+ {id:'4-v53-departure-before-messages',cat:4,title:'הכנה ליציאה לפני הודעות',types:['duration-difference'],moved:'4-v30-termend',
+  learning:'שומרים זמן ליציאה, ולא ממלאים את הספייר בהודעות; המנוחה חשובה ונשמרת אחרי הדרך הארוכה.',
+  randomness:'עד היציאה המתוכננת 30 / 40 / 50 דקות. הכנת התיק והמסלול יחד אורכות 10 / 20 דקות. בחירות עצמאיות ושוות. אלה זמני הכנה לפני היציאה, ולא משך הנסיעה להרצליה.',
+  generator(){return departurePriority53(P(URGENCY_RULES53.departureWindows),P(URGENCY_RULES53.preparationMinutes));}},
+ {id:'5-v53-parent-update-before-handouts',cat:5,title:'מתאמת לפני שההורה יוצא',types:['clock-add'],moved:'5-v30-weeklydates',
+  learning:'תיאום שינוי דחוף לפני נסיעה; חומרי ההדרכה חשובים אך יכולים להמתין. שינוי השעה מחייב הסכמה.',
+  randomness:'מפגש מתחיל בשעה עגולה: 09:00 / 10:00 / 11:00 / 15:00 / 16:00 / 17:00. הדחייה המוצעת: 10 / 20 / 30 דקות. בחירות עצמאיות ושוות.',
+  generator(){return parentPriority53(P(URGENCY_RULES53.appointmentHours)*60,P(URGENCY_RULES53.postponementMinutes));}}
+];
+// Snapshot ACTUAL v52 allocation before moving anything. Used for earned-access
+// migration; never derive old requirements from the new curriculum.
+const PREVIOUS_ASSIGNMENTS53=TOPICS.map((_,cat)=>[0,1,2,3].map(rank=>ACTIVE.filter(t=>t.cat===cat&&t.rank===rank).map(t=>t.id)));
+const LEVEL_CHANGES53=[];
+for(const spec of URGENCY_FAMILIES53){
+ const moved=ACTIVE.find(t=>t.id===spec.moved&&t.cat===spec.cat&&t.rank===0);
+ if(!moved||ACTIVE.some(t=>t.id===spec.id))throw Error('Invalid v53 family');
+ moved.solutionTypes46??=[...SOLUTION_TYPES46[moved.id]];
+ const duplicatePeers=ACTIVE.filter(t=>t.cat===moved.cat&&t.rank===0&&t.id!==moved.id&&(t.solutionTypes46||SOLUTION_TYPES46[t.id]).some(k=>moved.solutionTypes46.includes(k))).map(t=>t.id);
+ if(!duplicatePeers.length)throw Error('Only a repeated learning type may be moved');
+ const slot=LEVEL_ASSIGNMENTS47[spec.cat][0].indexOf(moved.id);if(slot<0)throw Error('Missing v53 source allocation');
+ // Its original generator, random branches, family ID and score keys are untouched.
+ moved.previousLevel53=1;moved.rank=3;moved.order40=3;
+ LEVEL_ASSIGNMENTS47[spec.cat][0][slot]=spec.id;LEVEL_ASSIGNMENTS47[spec.cat][3].push(moved.id);
+ LEVEL_CHANGES53.push({id:moved.id,title:moved.title,cat:spec.cat,from:1,to:4,duplicatePeers,types:[...moved.solutionTypes46]});
+ const t={id:spec.id,cat:spec.cat,title:spec.title,rank:0,order40:0,usefulness32:3,
+  learningGroup:spec.cat+':priority53',learningGroupName:'דחוף וחשוב בחיים',practicePattern:spec.types.join('|'),practicePatternName:spec.title,
+  solutionTypes46:[...spec.types],release53:true,urgencyRule53:{version:53,learning:spec.learning,randomness:spec.randomness},gen:spec.generator};
+ BANK.push(t);ACTIVE.push(t);
+}
+assertUniqueCapacity49(ACTIVE);
+for(let cat=0;cat<6;cat++)for(let level=0;level<3;level++)if(levelFamilies40(cat,level).length!==20)throw Error('V53 must retain 20 families in levels 1–3');
+function preserveEarnedAccess53(s,p){
+ if(p.catalogRelease53===53||p.catalogRelease49!==49)return;
+ for(const topic of [0,1,2,3,4,5,null]){
+  const i=scope40(topic),requested=s.unlocked40[i]||0;let earned=s.earnedAccess47[i]||0;
+  for(let level=earned;level<requested;level++){
+   const ids=topic===null?PREVIOUS_ASSIGNMENTS53.flatMap(levels=>levels[level]):PREVIOUS_ASSIGNMENTS53[topic][level];
+   if(!ids.length||!ids.every(id=>familyAttemptCount(s,id)>0))break;
+   earned=level+1;
+  }
+  s.earnedAccess47[i]=earned;
+ }
+}
+
+// V54: two additional debt stories inside existing level-2 families.
+// Do not add/delete/move a family, duplicate its selection weight, or reset Q.
+// Keep original generators callable and retain all their original branches.
+const DEBT_RULES54=Object.freeze({
+ level:2,cat:3,newBranchProbability:0.5,
+ otherPurchaseCosts:[400,600,800],moneyLeftAfterCharge:[100,200,300],
+ installmentCounts:[4,6,8],alreadyPaidCounts:[1,2],monthlyAmounts:[50,100,150]
+});
+function debtQuestion54(text,answer,calc,details,opt={}){
+ return cleanQuestion(numeric(text,answer,calc,{step:100,...opt,
+  meta:{contentVersion:40,plainLanguage:17,variantId:details.variantId,debt54:{...details,expected:answer}}}));
+}
+function creditPromise54(balance,purchase){
+ return debtQuestion54(
+  `בחשבון יש ${balance} ₪. מישהו מבקש שתקני עבורו בכרטיס שלך ב־${purchase} ₪, ומבטיח להחזיר לפני החיוב. אם לא יחזיר וה־${purchase} ₪ ירדו מחשבונך, כמה יישאר לצרכים שלך?`,
+  balance-purchase,
+  `יש בחשבון: ${balance} ₪.\nהכסף שהובטח לא התקבל; החיוב הוא ${purchase} ₪.\n${balance} − ${purchase} = ${balance-purchase} ₪ שנשארו.`,
+  {kind:'credit-promise',variantId:'3-forother-credit-promise-v54',balance,purchase},
+  {wrong:[balance,0,purchase],nudge:'בחיוב שמתואר הכסף יורד מחשבונך גם אם לא החזירו לך. אפשר לסרב: ״לא אקנה בכרטיס שלי עבורך״. לא מתכננת על כסף שעוד לא הגיע.'});
+}
+function interestFreeDebt54(payments,paid,monthly){
+ const total=payments*monthly,remaining=payments-paid,answer=remaining*monthly;
+ return debtQuestion54(
+  `המוכר מציע מוצר ב־${total} ₪: ${payments} תשלומים של ${monthly} ₪, בלי ריבית ובלי תוספות. אחרי ${paid} תשלומים שכבר שולמו, כמה כסף עוד חייבים לשלם?`,
+  answer,
+  `המחיר המלא: ${payments} × ${monthly} = ${total} ₪.\nנשארו ${payments} − ${paid} = ${remaining} תשלומים.\nהחוב שנשאר: ${remaining} × ${monthly} = ${answer} ₪.`,
+  {kind:'interest-free-debt',variantId:'3-offer-payments-left-interest-free-v54',payments,paid,monthly,total},
+  {wrong:[0,total,monthly],nudge:'גם בלי ריבית, התשלומים שעוד לא שולמו הם חוב. בודקת מראש את כל הסכום ומשאירה לו מקום בתקציב; לא קונה רק כי התשלום קטן.'});
+}
+const DEBT_VARIANTS54=[
+ {familyId:'3-forother',variantId:'3-forother-credit-promise-v54',level:2,title:'הבטחה להחזיר אינה כסף בחשבון',type:'money-difference',
+  learning:'בקשה לקנות בכרטיס שלך והבטחה להחזיר אינן מבטלות את הפגיעה בתקציב אם הכסף לא מגיע. אפשר לסרב לפני שמתחייבים.',
+  randomness:'מחיר קנייה עבור אדם אחר: 400 / 600 / 800 ₪. היתרה אחרי החיוב: 100 / 200 / 300 ₪. היתרה ההתחלתית היא סכומם. שתי הבחירות עצמאיות ושוות. אין החלפת שמות. בכל מופע של המשפחה: סיכוי שווה לנוסח המקורי או לנוסח החדש.',
+  generate(){const purchase=P(DEBT_RULES54.otherPurchaseCosts),left=P(DEBT_RULES54.moneyLeftAfterCharge);return creditPromise54(purchase+left,purchase);}},
+ {familyId:'3-offer-payments-left',variantId:'3-offer-payments-left-interest-free-v54',level:2,title:'בלי ריבית, עם התחייבות',type:'money-difference-product',
+  learning:'גם בתשלומים ללא ריבית נשאר חוב. מחיר חודשי קטן אינו מחליף בדיקת מחיר מלא והתחייבויות עתידיות.',
+  randomness:'4 / 6 / 8 תשלומים בסך הכול; 1 / 2 כבר שולמו; 50 / 100 / 150 ₪ בכל תשלום. בחירות עצמאיות ושוות. המחיר המלא הוא מספר התשלומים כפול המחיר החודשי. בכל מופע של המשפחה: סיכוי שווה לנוסח המקורי או לנוסח החדש.',
+  generate(){return interestFreeDebt54(P(DEBT_RULES54.installmentCounts),P(DEBT_RULES54.alreadyPaidCounts),P(DEBT_RULES54.monthlyAmounts));}}
+];
+const DEBT_PREVIOUS54=Object.create(null);
+for(const spec of DEBT_VARIANTS54){
+ const t=ACTIVE.find(t=>t.id===spec.familyId);
+ if(!t||t.cat!==3||t.rank!==1||!(t.solutionTypes46||SOLUTION_TYPES46[t.id]).includes(spec.type))throw Error('Invalid debt story target');
+ const previous=t.gen;DEBT_PREVIOUS54[t.id]=previous;
+ t.debtVariants54=DEBT_VARIANTS54.filter(s=>s.familyId===t.id).map(({generate,...meta})=>meta);
+ t.gen=l=>Math.random()<DEBT_RULES54.newBranchProbability?spec.generate():previous(l);
+}
+// The old family is still selected once at most in a primary game. Its two
+// stories share Q/coverage; neither gets a second selection ticket.
+assertUniqueCapacity49(ACTIVE);
+
+// V55: polite financial boundaries, with new stories delivered at the learner's
+// first unfinished level. Host families, all old score keys and counts stay put.
+const BOUNDARY_RULES55=Object.freeze({
+ friends:['סנדרה','מירי','אתי'],sellers:['שרית','ענת','אורית'],
+ pressureMonthly:[100,200],pressureMonths:[6,12],
+ simpleMonthly:[100,200],simplePeriods:[2,3,4],
+ monthly:[100,150,200],periods:[3,4,6],recallProbability:0.25,
+ lessonKeys:['friend','seller','purchase','subscription','loan']
+});
+const BOUNDARY_HOSTS55=[
+ {level:1,sales:'3-clients-22',debt:'3-cards-automation'},
+ {level:2,sales:'3-v30-workforit',debt:'3-forother'},
+ {level:3,sales:'3-v46-saving-goal-date',debt:'3-v40-unexpected-bill'},
+ {level:4,sales:'3-v46-two-discounts',debt:'3-v40-two-commitments'}
+];
+const BOUNDARY_LESSONS55=[
+ {key:'friend',role:'sales',title:'חברה מציעה — עדיין מותר לא להתחייב',type:'decision-sales-pressure'},
+ {key:'seller',role:'sales',title:'מול מכירה — בודקת בלי להתחייב',type:'decision-sales-pressure'},
+ {key:'purchase',role:'debt',title:'קנייה עבור אחר בכרטיס שלך',type:'decision-future-budget'},
+ {key:'subscription',role:'debt',title:'מנוי של מישהו אחר על הכרטיס שלך',type:'decision-future-budget'},
+ {key:'loan',role:'debt',title:'לא לוקחת חוב של אדם אחר על שמי',type:'decision-future-budget'}
+];
+function boundaryMeta55(q,key,details={}){
+ const lesson=BOUNDARY_LESSONS55.find(x=>x.key===key);
+ Object.assign(q,{contentVersion:40,plainLanguage:17,variantId:'boundary55-'+key,
+  boundary55:{key,role:lesson.role,title:lesson.title,...details},
+  calm52:{version:52,theme:'commitments',action:'v55-reviewed',questionChanged:true,answerChanged:true}});
+ return cleanQuestion(q);
+}
+function salesPressure55(friend,name,monthly,months){
+ const correct=friend?'לא מתחייבת עכשיו; נראה מה יהיה עם הכסף שלי':'לא מתחייבת עכשיו; אבקש הצעה כתובה';
+ const q=choice(`${name}, ${friend?'חברה שלך':'נציגת מכירות'}, מציעה סדרת טיפולים: ${monthly} ₪ בחודש במשך ${months} חודשים. לא תכננת אותה, והיא אומרת שהמחיר רק עכשיו. מה כדאי לענות?`,correct,[
+  wrong39('מסכימה, כי זה רק תשלום חודשי קטן','כל החודשים יחד יוצרים התחייבות; תשלום ראשון קטן אינו כל המחיר.'),
+  wrong39('מסכימה בתנאי שהתשלום יתחיל אחר כך','גם תשלום שמתחיל מאוחר תופס מקום בתקציב.'),
+  wrong39(friend?'חותמת כדי לא לאכזב חברה':'חותמת כדי לא לאבד את המבצע','אפשר לסרב להצעה בלי להתחייב להוצאה שלא בדקת.')],
+  `המחיר לחודש: ${monthly} ₪.\n${monthly} × ${months} = ${monthly*months} ₪ בסך הכול.\nבודקת מה פנוי אחרי ההוצאות שלי לפני כל התחייבות.`,
+  {nudge:friend?'אפשר להגיד לא בנעימות גם לחברה. ״נראה מה יהיה״ אינו הבטחה לקנות; אם לא מתאים לתקציב, לא מתחייבת.':'הצעה כתובה מאפשרת לבדוק מחיר ותנאים בנחת. בקשת ההצעה אינה הסכמה לקנייה; מותר לוותר גם אם המבצע יסתיים.'});
+ return boundaryMeta55(q,friend?'friend':'seller',{name,monthly,months,total:monthly*months});
+}
+function otherCommitment55(kind,monthly,periods){
+ const total=monthly*periods;
+ const stories={
+  purchase:`ידיד קרוב מבקש שתשלמי בכרטיס שלך על קנייה שלו: ${periods} תשלומים של ${monthly} ₪. הוא מבטיח להחזיר לך. איך תסרבי בנימוס ותצייני נכון את הסכום הכולל?`,
+  subscription:`מכר מבקש שתשלמי מכרטיסך על המנוי שלו: ${monthly} ₪ בחודש למשך ${periods} חודשים. הוא אומר שיעביר לך בכל חודש. איך תסרבי בנימוס ותצייני נכון את הסכום הכולל?`,
+  loan:`אדם שאת סומכת עליו מבקש שתיקחי הלוואה על שמך לכיסוי חוב שלו: ${periods} תשלומים של ${monthly} ₪. הוא מבטיח להחזיר. איך תסרבי בנימוס ותצייני נכון את הסכום הכולל?`
+ };
+ const nudges={
+  purchase:'אפשר לומר: ״לא אקנה בכרטיס שלי עבורך; הכסף שלי מתוכנן״. אם ההחזר לא יגיע, תצטרכי לממן את החיוב. קרבה לא מחייבת אותך לשלם.',
+  subscription:'אפשר לומר: ״לא אשלם מנוי של מישהו אחר כל חודש״. כך אינך צריכה לרדוף אחרי החזרים. כל אחד אחראי לתשלומים שלו; מותר להציב גבול.',
+  loan:'אפשר לומר: ״לא אקח על שמי חוב שלך. אוכל לעזור לבדוק אפשרויות, בלי לשלם״. ההבטחה אינה כסף זמין. מי שמכבד אותך יכול לקבל סירוב.'
+ };
+ const q=choice(stories[kind],`לא מתחייבת; מדובר ב־${total} ₪.`,[
+  wrong39(`לא מתחייבת; מדובר ב־${monthly} ₪.`,`הסירוב מתאים, אך ${monthly} ₪ הם רק תשלום אחד. צריך לספור את כל ${periods} התשלומים.`),
+  wrong39('מסכימה; ההבטחה שלו מבטלת את החיוב.','הבטחה להחזיר אינה מבטלת תשלום שנלקח על הכרטיס או על השם שלך.'),
+  wrong39('מסכימה; אשלם ואבקש החזר אחר כך.','כך את נדרשת לממן ולעקוב אחרי כסף שהובטח. אפשר לסרב לפני התחייבות.')],
+  `כל תשלום: ${monthly} ₪.\n${periods} × ${monthly} = ${total} ₪ בסך הכול.\nבלי ההחזר שהובטח, הסכום הזה ייצא מהכסף שלך.`,{nudge:nudges[kind]});
+ return boundaryMeta55(q,kind,{monthly,periods,total});
+}
+function generateBoundary55(key,level){
+ if(key==='friend'||key==='seller')return salesPressure55(key==='friend',P(key==='friend'?BOUNDARY_RULES55.friends:BOUNDARY_RULES55.sellers),P(BOUNDARY_RULES55.pressureMonthly),P(BOUNDARY_RULES55.pressureMonths));
+ return otherCommitment55(key,P(level===0?BOUNDARY_RULES55.simpleMonthly:BOUNDARY_RULES55.monthly),P(level===0?BOUNDARY_RULES55.simplePeriods:BOUNDARY_RULES55.periods));
+}
+function boundaryProgress55(snapshot=state){return snapshot.boundaryProgress55||{};}
+function boundaryPending55(role){
+ const keys=BOUNDARY_LESSONS55.filter(x=>x.role===role).map(x=>x.key),p=boundaryProgress55();
+ const pending=keys.filter(k=>!(p[k]?.c>0));
+ const unseen=pending.filter(k=>!(p[k]?.n>0));
+ return unseen.length?unseen:pending;
+}
+function boundaryRank55(topic){
+ // Unlocks are earned by full coverage + threshold. Replaying an older level
+ // must not strand the new stories there, nor does a low new score relock it.
+ const scope=scope40(topic===null?null:3);
+ return clamp(state.unlocked40?.[scope]||0,0,3);
+}
+function boundaryActive55(level){return !!S&&(S.topic===null||S.topic===3)&&S.courseLevel40===level&&level===boundaryRank55(S.topic);}
+function pickBoundary55(role,level){
+ const pending=boundaryPending55(role),p=boundaryProgress55();
+ const keys=pending.length?pending:BOUNDARY_LESSONS55.filter(x=>x.role===role).map(x=>x.key);
+ const least=Math.min(...keys.map(k=>p[k]?.n||0));
+ return generateBoundary55(P(keys.filter(k=>(p[k]?.n||0)===least)),level);
+}
+function boundaryPriority55(list){
+ if(!S||!boundaryActive55(S.courseLevel40))return[];
+ const hosts=BOUNDARY_HOSTS55[S.courseLevel40];
+ return list.filter(t=>['sales','debt'].some(role=>t.id===hosts[role]&&boundaryPending55(role).length));
+}
+function recordBoundary55(q,ok){
+ const key=q?.boundary55?.key;if(!BOUNDARY_RULES55.lessonKeys.includes(key))return;
+ state.boundaryProgress55??={};const p=state.boundaryProgress55[key]||{n:0,c:0};
+ state.boundaryProgress55[key]={n:p.n+1,c:p.c+Number(ok)};
+}
+function restoreBoundary55(s,p){
+ s.boundaryProgress55={};
+ for(const key of BOUNDARY_RULES55.lessonKeys){const c=p.boundaryProgress55?.[key];
+  if(c&&Number.isSafeInteger(c.n)&&Number.isSafeInteger(c.c)&&c.n>=0&&c.c>=0&&c.c<=c.n)s.boundaryProgress55[key]={n:c.n,c:c.c};
+ }
+}
+const BOUNDARY_PREVIOUS55=Object.create(null);
+for(const hosts of BOUNDARY_HOSTS55)for(const role of ['sales','debt']){
+ const t=ACTIVE.find(t=>t.id===hosts[role]),before=t.gen;
+ if(!t||t.cat!==3||t.rank!==hosts.level-1)throw Error('Invalid boundary host');
+ BOUNDARY_PREVIOUS55[t.id]=before;
+ const type=role==='sales'?'decision-sales-pressure':'decision-future-budget';
+ t.solutionTypes46=[...new Set([...(t.solutionTypes46||SOLUTION_TYPES46[t.id]),type])];
+ t.boundaryStories55={role,level:hosts.level,conditional:true,keys:BOUNDARY_LESSONS55.filter(l=>l.role===role).map(l=>l.key),originalRetained:t.id!=='3-v30-workforit'};
+ t.gen=level=>{
+  if(boundaryActive55(t.rank)&&(boundaryPending55(role).length||Math.random()<BOUNDARY_RULES55.recallProbability))return pickBoundary55(role,t.rank);
+  if(t.id==='3-v30-workforit')return generateBoundary55(P(['friend','seller']),t.rank);
+  return before(level);
+ };
+}
+function refreshSalesPending55(){
+ for(const field of ['q','repair']){
+  const q=S?.[field];if(!q||q.answered||q.tpl!=='3-v30-workforit'||q.boundary55)continue;
+  const fresh=generateBoundary55(P(['friend','seller']),q.level);
+  S[field]={...q,...fresh,answered:false,chosen:null};
+ }
+}
+assertUniqueCapacity49(ACTIVE);
+
 // QUESTION ORIGINALITY CONTRACT — numbers, names and story wording are NOT IDs.
 // SOLUTION_TYPES46 is a hand-reviewed taxonomy of required calculation/decision
 // steps. Same solution type = a learning repetition, not necessarily identical
@@ -7780,26 +8068,26 @@ const QUESTION_DUPLICATES46=Object.fromEntries([...new Set(ACTIVE.flatMap(t=>t.s
    levels:[0,1,2,3].map(rank=>({level:rank+1,count:rows.filter(t=>t.cat===cat&&t.rank===rank).length,ids:rows.filter(t=>t.cat===cat&&t.rank===rank).map(t=>t.id)}))}))}];
 }));
 const QUESTION_CATALOG46=ACTIVE.map(t=>({id:t.id,topic:TOPICS[t.cat].name,cat:t.cat,level:t.rank+1,title:t.title,
- previousLevel:t.previousLevel47??null,generatorLevel:t.generatorLevel47??t.rank,originalFrom:t.restoredFrom||[],status:t.release51?'new51':t.release48?'new48':t.release47?'new47':t.release46?(t.restoredFrom.length?'restored':'new'):'preserved',
+ previousLevel:t.previousLevel47??null,generatorLevel:t.generatorLevel47??t.rank,originalFrom:t.restoredFrom||[],status:t.release53?'new53':t.release51?'new51':t.release48?'new48':t.release47?'new47':t.release46?(t.restoredFrom.length?'restored':'new'):'preserved',
  types:t.solutionTypes46.map(key=>{const g=QUESTION_DUPLICATES46[key],area=g.byTopic[t.cat],level=area.levels[t.rank];return{
   key,description:g.description,countOverall:g.count,countInTopic:area.count,countInTopicLevel:level.count,
   idsOverall:g.ids,idsInTopicLevel:level.ids};}),
  repeatedOverall:t.solutionTypes46.some(key=>QUESTION_DUPLICATES46[key].count>1),
  repeatedInTopic:t.solutionTypes46.some(key=>QUESTION_DUPLICATES46[key].byTopic[t.cat].count>1),
  repeatedInTopicLevel:t.solutionTypes46.some(key=>QUESTION_DUPLICATES46[key].byTopic[t.cat].levels[t.rank].count>1),
- editorialReview52:t.calmReview52,investmentRule51:t.investmentRule51||null,moneyRule50:t.moneyRule50||null,storyVariants49:t.variants49||[],previousCourseLevel49:LEVEL_CHANGES49.find(x=>x.id===t.id)?.from??t.rank+1,variationPolicy:'Names, numbers and rephrasing do not create an original question.'}));
+ boundaryStories55:t.boundaryStories55||null,debtVariants54:t.debtVariants54||[],urgencyRule53:t.urgencyRule53||null,previousLevel53:t.previousLevel53||null,editorialReview52:t.calmReview52,investmentRule51:t.investmentRule51||null,moneyRule50:t.moneyRule50||null,storyVariants49:t.variants49||[],previousCourseLevel49:LEVEL_CHANGES49.find(x=>x.id===t.id)?.from??t.rank+1,variationPolicy:'Names, numbers and rephrasing do not create an original question.'}));
 const QUESTION_COUNTS46=TOPICS.map((topic,cat)=>({topic:topic.name,cat,
  total:ACTIVE.filter(t=>t.cat===cat).length,
  uniqueTypes:new Set(ACTIVE.filter(t=>t.cat===cat).flatMap(t=>t.solutionTypes46)).size,
  levels:[0,1,2,3].map(rank=>{const ts=levelFamilies40(cat,rank);return{level:rank+1,families:ts.length,
   uniqueTypes:new Set(ts.flatMap(t=>t.solutionTypes46)).size,
   repeatedFamilies:QUESTION_CATALOG46.filter(t=>t.cat===cat&&t.level===rank+1&&t.repeatedInTopicLevel).length};})}));
-function getQuestionInventory46(){return JSON.parse(JSON.stringify({version:52,editorialReview52:CALM_REVIEW52,investmentRules51:INVESTMENT_RULES51,newInvestmentFamilies51:NEW_INVESTMENTS51.map(({generator,...meta})=>meta),moneyRules50:MONEY_RULES50,updatedMoneyFamilies50:UPDATED50,uniqueCapacity:{maxPerTopicLevel:MAX_UNIQUE_TYPES49,unit:"calculation-or-decision-type",enforced:true},levelChanges49:LEVEL_CHANGES49,newStoryVariants49:SHOPPING_VARIANTS49.map(({generate,...meta})=>meta),progression:{passScores:[...PASS_SCORES48],fixedLevels:[1,2,3],familiesPerFixedLevel:20,level4Minimum:20,level4Maximum:null,level4MaximumUniqueTypes:MAX_UNIQUE_TYPES49,fullCoverageRequired:true},totalFamilies:ACTIVE.length,totalSolutionTypes:Object.keys(QUESTION_DUPLICATES46).length,
+function getQuestionInventory46(){return JSON.parse(JSON.stringify({version:55,boundaryRules55:BOUNDARY_RULES55,boundaryHosts55:BOUNDARY_HOSTS55,boundaryLessons55:BOUNDARY_LESSONS55,debtRules54:DEBT_RULES54,newDebtVariants54:DEBT_VARIANTS54.map(({generate,...meta})=>meta),newUrgencyFamilies53:URGENCY_FAMILIES53.map(({generator,...meta})=>meta),urgencyRules53:URGENCY_RULES53,levelChanges53:LEVEL_CHANGES53,editorialReview52:CALM_REVIEW52,investmentRules51:INVESTMENT_RULES51,newInvestmentFamilies51:NEW_INVESTMENTS51.map(({generator,...meta})=>meta),moneyRules50:MONEY_RULES50,updatedMoneyFamilies50:UPDATED50,uniqueCapacity:{maxPerTopicLevel:MAX_UNIQUE_TYPES49,unit:"calculation-or-decision-type",enforced:true},levelChanges49:LEVEL_CHANGES49,newStoryVariants49:SHOPPING_VARIANTS49.map(({generate,...meta})=>meta),progression:{passScores:[...PASS_SCORES48],fixedLevels:[1,2,3],familiesPerFixedLevel:20,level4Minimum:20,level4Maximum:null,level4MaximumUniqueTypes:MAX_UNIQUE_TYPES49,fullCoverageRequired:true},totalFamilies:ACTIVE.length,totalSolutionTypes:Object.keys(QUESTION_DUPLICATES46).length,
  definition:'Equal calculation/decision steps with the same kind of quantities; random numbers/names are not originals.',
  counts:QUESTION_COUNTS46,groups:QUESTION_DUPLICATES46,questions:QUESTION_CATALOG46,restored:HISTORICAL_RESTORE46}));}
 function exportQuestionInventory46(){
  const blob=new Blob([JSON.stringify(getQuestionInventory46(),null,2)],{type:'application/json'}),url=URL.createObjectURL(blob),a=document.createElement('a');
- a.href=url;a.download='Math_Life_Question_Inventory_v52.json';a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);
+ a.href=url;a.download='Math_Life_Question_Inventory_v55.json';a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);
 }
 HELP[0].body='בכל נושא שלוש רמות. המאגר גדל בלי למחוק שאלות קודמות. לכל נושא ולמשחק הכללי בחירת רמה נפרדת. הכיסוי מציג כמה משפחות ניסית מתוך הכמות המעודכנת ברמה. המספר משתנה בין הנושאים והרמות.';
 HELP[1].body='היעדים: 70 ברמה 1, 80 ברמה 2 ו־90 להשלמת רמה 3. לפתיחת רמה חדשה צריך גם לענות על כל המשפחות ברמה הקודמת. טעות נחשבת לכיסוי. רמה שנפתחה כדין לפני הרחבת המאגר נשארת פתוחה; השאלות החדשות עדיין ממתינות לך.';
@@ -7831,8 +8119,23 @@ HELP.splice(HELP.length-1,0,{title:'רווחי השקעות ברמה 4',body:'נ
 
 // V52 wording refresh; keep the final mapping page last for its export action.
 HELP[1].body='יעדי הרמות: 70%, 80%, 90%, 95%. בכל רמה צריך גם לענות על כל המשפחות שבה. טעות נספרת לכיסוי, אבל משפיעה על הציון. אפשר להשלים בכמה משחקים. בזמן משחק רואים את הציון, כמה שאלות כוסו ואת שני חלקי היעד. במשחק כללי הכיסוי כולל את כל ששת הנושאים באותה רמה. את בוחרת אם לעבור לרמה שנפתחה.';
-HELP.splice(HELP.length-1,0,{title:'מרווח קטן, יום רגוע יותר',body:'בתזכורות שאחרי המענה יש רעיונות להכנה מראש, זמן מעבר, כסף לצרכים, טעינה ומנוחה. הן מותאמות לסיפור ואינן מוסיפות מספרים לחישוב. ארבע אפשרויות התשובה נשארו כפי שהיו; מסר על בריאות או רוגע אינו סימון לתשובה הנכונה. כל 483 משפחות השאלות, הניקוד והרמות נשמרו.'});
+HELP.splice(HELP.length-1,0,{title:'מרווח קטן, יום רגוע יותר',body:'בתזכורות שאחרי המענה יש רעיונות להכנה מראש, זמן מעבר, כסף לצרכים, טעינה ומנוחה. הן מותאמות לסיפור ואינן מוסיפות מספרים לחישוב. ארבע אפשרויות התשובה נשארו כפי שהיו; מסר על בריאות או רוגע אינו סימון לתשובה הנכונה. כל משפחות השאלות הקודמות והניקוד נשמרו.'});
 if(typeof window!=='undefined')window.getQuestionInventory52=getQuestionInventory46;
+
+
+HELP[0].body='ארבע רמות בכל נושא. ברמות 1–3 יש 20 משפחות בכל רמה. ברמה 4 יש 24 בכסף ולקוחות ו־21 בשאר הנושאים. בכל נושא וברמה עד 20 דרכי פתרון שונות. כל השאלות הקודמות נשמרו; שש משפחות חדשות ברמה 1 עוזרות להבחין בין דחוף לחשוב.';
+HELP[8].body='כל הניקוד והלבבות נשמרים לפי מזהי השאלות. שש משפחות עברו מרמה 1 לרמה 4, בלי שינוי בשאלות עצמן. ממוצע הרמה עשוי להשתנות בגלל הרכב השאלות; רמה שכבר פתחת כדין נשארת פתוחה. משחק פתוח שכלל שאלה שהועברה נשמר לעיון. בתפריט אפשר לגבות ולשחזר.';
+HELP.splice(HELP.length-1,0,{title:'דחוף, חשוב — ולא תמיד אותו דבר',body:'דחוף דורש תגובה בזמן הקרוב: טיימר, מועד תשלום או עדכון לפני נסיעה. חשוב עוזר לאורך זמן: שינה, חיסכון, הכנה ומנוחה. דבר יכול להיות גם דחוף וגם חשוב. מבצע לא נחוץ אינו נעשה חשוב בגלל ״רק עכשיו״. לדברים החשובים שאינם דחופים קובעת זמן, כדי שלא יידחו תמיד. השאלות משלבות את ההבחנה עם חשבון פשוט.'});
+if(typeof window!=='undefined')window.getQuestionInventory53=getQuestionInventory46;
+
+
+HELP.splice(HELP.length-1,0,{title:'הבטחה להחזר ותשלומים בלי ריבית',body:'ברמה 2 של כסף ולקוחות נוספו שני סיפורים בתוך שאלות קיימות: קנייה בכרטיס שלך כשמישהו מבטיח להחזיר, ותשלומים בלי ריבית שגם הם חוב עתידי. בכל משפחה מופיע באקראי הנוסח הקודם או החדש. כל הניקוד והכיסוי נשמרים; לא נוספו משפחות לכיסוי.'});
+if(typeof window!=='undefined')window.getQuestionInventory54=getQuestionInventory46;
+
+
+HELP.splice(HELP.length-1,0,{title:'גבול נעים מול חברה או בקשה לשלם',body:'נוספו שלושה סיפורים: קנייה בכרטיס שלך עבור אחר, תשלום חודשי שלו והלוואה על שמך עבורו. בחשבון עדיין מחשבים את כל הסכום. מול חברה אפשר לומר ״לא מתחייבת עכשיו; נראה מה יהיה עם הכסף שלי״. מול נציגת מכירות אפשר לבקש הצעה כתובה בלי להסכים לקנייה. חברות אינה מחייבת תשלום.'});
+HELP.splice(HELP.length-1,0,{title:'התוכן החדש מגיע לרמה שעדיין לומדים',body:'השאלות החדשות משתלבות במשפחות קיימות ברמה הפתוחה הגבוהה ביותר בכסף ולקוחות, או ברמה הכללית הפתוחה במשחק כללי. אם רמות 1 ו־2 הושלמו, הן יופיעו ברמה 3. סיפורים שעוד לא נענו נכון מקבלים קדימות, עד פעם אחת לכל משפחה במשחק. בהמשך הם חוזרים מדי פעם. אין שינוי בכמות לכיסוי או בניקוד הקודם.'});
+if(typeof window!=='undefined')window.getQuestionInventory55=getQuestionInventory46;
 
 if(typeof document!=='undefined')init();
 </script>
